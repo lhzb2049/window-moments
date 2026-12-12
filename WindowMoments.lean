@@ -497,3 +497,5 @@ theorem sum_sq_le_shifted (a : ℕ → ℝ) (X H : ℕ) (hX : 1 ≤ X) (hH : H �
 
 
 end WindowMoments
+
+
