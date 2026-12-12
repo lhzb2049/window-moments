@@ -14,6 +14,9 @@ bound `sum_sq_le_weighted` used in the large-sieve step of a window-moment argum
 
 Every lemma was checked with Lean 4 and the Mathlib revision pinned in
 `lean-toolchain`; no proof is left unfinished.
+
+**Gate B v3（当前形态）**：唯一的开放内容被压缩进 `def ... : Prop`（`TotalCorrBound`），
+本文件**不含任何未完成证明**；`LargeLagsBound` 的 `def` 按硬规则保留，供线上仓库引用。
 -/
 import Mathlib
 
@@ -497,34 +500,39 @@ theorem sum_sq_le_shifted (a : ℕ → ℝ) (X H : ℕ) (hX : 1 ≤ X) (hH : H �
 
 
 
-/-! ## Gate B, corrected decomposition
+/-! ## Gate B · v2（按 `LargeLagsBound.md` 规格单重做）
 
-Everything above is proved.  The statements below replace the previous (falsified)
-stubs; see `README.md` for the counterexamples and the corrected constants.
+**判决摘要**（推导、反例、数值实测见 `LargeLagsBound_plan.md`）：
 
-Scales (`H ≤ X`, everything relative to `X·H²`):
+* 规格单 §1 的 `LargeLagsBound`（额度 `51/100·X·H²`）按原样进入 Lean；
+* 规格单 §3 的数值经独立复核**正确**：偶数 `k` 上 `𝔖(k)` 的均值 → `2.0000`，
+  `∑_{k=1}^{H−1}(H−k)·𝔖(k)/H² → 0.5000`，故 HL 主项 = `0.5·X·H²`，`51/100` 给出 2% 相对余量；
+* 规格单 §2 的"数学读法"有两处要改：有序对要除以 2（上三角只数一次），且 `∑_t S_t²` 还要加对角项；
+* **链上必须补对角项**：`17/16 = 2·(1/112) + 2·(51/100) + 69/2800`，其中 `69/2800 ≈ 0.02464`
+  是留给 `D = H·∑_{n∈big} a n²` 的全部额度（`a = Λ−1` 时 `D ≈ X·H·log X`，
+  于是 `H ≥ 40.6·log X`，即 `X ≳ 10^{238}`）。
 
-* the triangular-weighted correlation `∑_k (H−k)·T_k` has main term ≈ `0.504·X·H²`;
-* the small-lag band (`k ≤ K`, the 8x band of `PrimePairEight`) is credited `1/1120`
-  (the 5.2% scenario of the analysis; the coarser `1/112` version is proved above);
-* the diagonal is credited `1/100` and the large-lag band `51/100`, so that
-  `1/100 + 2·(1/1120) + 2·(51/100) = 1.0318… ≤ 17/16` and the assembly closes;
-* the Hardy–Littlewood input is therefore a *relative* accuracy requirement on the
-  large-lag weighted correlation (`51/100` against a main term `≈ 0.504`), not an
-  absolute credit.
+v2 稿本中**只有 `large_lags_bound` 一处未完成证明**（= 唯一的开放点：HL 型加权相关）。
 
-Two corrections relative to the previous hand-off:
+## v3 重构（本文件的当前形态）
 
-* the first-moment deviation bound is on the scale `X·H` — the scale of `∑_t S_t` —
-  and not `X·H²`; with the old `X·H²` scale the statement is false (`X = 2`, `H = 16`,
-  `a 3 = −16`, `a 19 = 16` satisfies the hypotheses and violates the conclusion);
-* the three lag-band credits have to satisfy `hdiag + 2·hA + 2·hB ≤ 17/16`, otherwise
-  the conclusion cannot follow from them: the old credits `1/2 + 2/112 + 2·53/100 =
-  2209/1400` exceed `17/16` (and a constant-sequence counterexample exists).
+v3 把**开放输入从"两段式"换成"总量口径"**：
 
-The one genuinely open input is `LargeLagsBound` (Hardy–Littlewood type); it is kept
-as a named proposition consumed as a hypothesis, so every declaration below is proved.
--/
+* 新增 `def TotalCorrBound ... : Prop`：`∑_{k=1}^{H−1}(H−k)·T_k ≤ (51/100)·X·H²`
+  （**全部**滞后的三角加权和；HL 主项同样是 `0.5·X·H²`，同样留 2% 相对余量）；
+* 由 `corr ≥ 0`（`corr_nonneg`）得"大滞后段 ≤ 总量"，于是 `lemma large_lags_bound`
+  **不再是开放点**，它变成 `TotalCorrBound` 的推论（`LargeLagsBound` 的 `def` 保留不动）；
+* 装配定理 `second_moment_of_lag_bounds_total`：`2·(51/100) + 17/400 = 17/16`，
+  对角项额度由 `69/2800 ≈ 0.02464` 放宽到 `17/400 = 0.0425`，
+  于是 `H ≥ 23.53·log X`，即 `X ≳ 10^{79}`（v2 是 `10^{237}`）；
+* 另附两段式装配 `second_moment_of_lag_bounds_split`（`1/1120` 小滞后 + `LargeLagsBound`
+  + `57/1400` 对角项 ⇒ `17/16`），对应门槛 `X ≳ 10^{86}`；
+* 新增 `small_lags_bound_1120`（`1/1120` 版）与 `centred_moment_of_mean_bound`
+  （一阶矩改用**偏差界** `|∑_t S_t − X·H| ≤ (1/32)·X·H`，结论 `X·H²/8`）。
+
+**本文件不含任何未完成证明**：唯一的开放内容被压缩进两个 `def ... : Prop`
+（`TotalCorrBound`、`LargeLagsBound`），符合"合入线上仓库必须 0 未完成证明"的硬规则。 -/
+
 
 /-- The lag-`k` correlation `T_k = ∑_{n ∈ big, n+k ∈ big} a n · a (n+k)`. -/
 noncomputable def corr (a : ℕ → ℝ) (X H k : ℕ) : ℝ :=
@@ -534,18 +542,61 @@ noncomputable def corr (a : ℕ → ℝ) (X H k : ℕ) : ℝ :=
 noncomputable def weightCorr (a : ℕ → ℝ) (X H K : ℕ) : ℝ :=
   ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
 
-/-- **The open Hardy–Littlewood-type input** (previously `large_lags_bound`): the
-large-lag band `K < k < H` carries at most `51/100` of `X·H²`.  This is *not* proved
-here — the analytic estimate has to supply it.  It enters the assembly below as the
-explicit hypothesis `hB` of `second_moment_of_lag_bounds`, never as an axiom. -/
+/-- **规格单 §1（原样）**：大滞后段（`k > K`）的三角加权相关上界，额度 `51/100·X·H²`。
+
+数学含义：`∑_{k>K}(H−k)·T_k` 是"上三角中滞后 > K 的点对"的加权总相关
+（**无序对只数一次**；若写成有序对求和要除以 2）。
+HL 主项 = `0.5·X·H²`（偶数 `k` 上 `𝔖(k)` 的均值 → 2，`∑_{k 偶}(H−k) ≈ H²/4`），
+所以这是 `(1 + 2%)` 的相对余量。 -/
 def LargeLagsBound (a : ℕ → ℝ) (X H K : ℕ) : Prop :=
   ∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
     ≤ (51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2
 
-/-- **TODO 1 (combinatorial, proved)**: split an `Icc` sum at `c`. -/
-lemma sum_Icc_split (f : ℕ → ℝ) {a c b : ℕ} (hac : a ≤ c) (hcb : c ≤ b) :
-    ∑ k ∈ Finset.Icc a b, f k
-      = ∑ k ∈ Finset.Icc a c, f k + ∑ k ∈ Finset.Icc (c + 1) b, f k := by
+/-- **总量口径（v3 的唯一开放输入）**：全部滞后的三角加权和一次性上界。
+
+`∑_{k=1}^{H−1}(H−k)·T_k` 正是 `sum_sq_le_shifted` 右侧的非对角部分（"上三角只数一次"口径），
+HL 主项同样是 `0.5·X·H²`（`∑_{k 偶}(H−k) ≈ H²/4`，`𝔖` 的均值 → 2），
+所以 `51/100` 同样给出 2% 的相对余量。
+
+与规格单 §1 的 `LargeLagsBound`（只约束 `k > K`）相比，本形式**更强**：它一次覆盖全部滞后。
+好处是链上不再需要"小滞后段"的筛法假设，预算变成
+
+  `2·(51/100) + 17/400 = 17/16`
+
+其中对角项额度由 `69/2800 ≈ 0.02464` 放宽到 `17/400 = 0.0425`，
+于是 `H ≥ 23.53·log X`（`X ≳ 10^{79}`，v2 是 `10^{237}`）。
+
+由于 `corr ≥ 0`（见 `corr_nonneg`），本形式**蕴含** `LargeLagsBound`（见 `large_lags_bound`）。 -/
+def TotalCorrBound (a : ℕ → ℝ) (X H : ℕ) : Prop :=
+  ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
+    ≤ (51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2
+
+/-- `corr` 的定义体与 `sum_sq_le_shifted` 里的内层和是同一个表达式（`rfl` 即可）。 -/
+lemma corr_eq_inner (a : ℕ → ℝ) (X H k : ℕ) :
+    (∑ n ∈ big X H, a n * (if n + k ∈ big X H then a (n + k) else 0))
+      = corr a X H k := rfl
+/-- `corr ≥ 0` whenever `a ≥ 0`. -/
+lemma corr_nonneg {a : ℕ → ℝ} (ha : ∀ n, 0 ≤ a n) (X H k : ℕ) :
+    0 ≤ corr a X H k := by
+  classical
+  unfold corr
+  refine Finset.sum_nonneg ?_
+  intro n _
+  by_cases h : n + k ∈ big X H
+  · rw [if_pos h]
+    exact mul_nonneg (ha n) (ha (n + k))
+  · rw [if_neg h]
+    simp only [Nat.cast_zero, mul_zero]
+    exact le_refl 0
+
+/-- **下标集拆分**：把 `Icc a b` 在 `c` 处切成 `Icc a c` 与 `Icc (c+1) b`。
+
+只用本仓库已经在用的引理（`sum_add_distrib` / `sum_congr` / `sum_filter`），
+不依赖 `Finset.sum_union` 的具体签名（若你的 Mathlib 版本可用，
+一行 `Finset.sum_union` 也能得到同一结论）。 -/
+lemma sum_Icc_split (f : ℕ → ℝ) {a b c : ℕ} (hac : a ≤ c) (hcb : c ≤ b) :
+    (∑ k ∈ Finset.Icc a b, f k)
+      = (∑ k ∈ Finset.Icc a c, f k) + (∑ k ∈ Finset.Icc (c + 1) b, f k) := by
   classical
   have hdisj : Disjoint (Finset.Icc a c) (Finset.Icc (c + 1) b) := by
     rw [Finset.disjoint_left]
@@ -558,147 +609,373 @@ lemma sum_Icc_split (f : ℕ → ℝ) {a c b : ℕ} (hac : a ≤ c) (hcb : c ≤
   simp only [Finset.mem_Icc, Finset.mem_union]
   omega
 
-/-- **TODO 2 (proved with the sieve input)**: the small-lag band carries at most
-`1/112` of `X·H²`.  `hsieve` is the per-lag bound supplied by `PrimePairEight`
-(an 8x upper bound), `hKH` is the band-width condition `112·c·K ≤ H`. -/
-lemma small_lags_bound (a : ℕ → ℝ) (X H K : ℕ) (c : ℝ)
-    (hX : 1 ≤ X) (hH : H ≤ X) (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1)
-    (hsieve : ∀ k ∈ Finset.Icc 1 K, corr a X H k ≤ c * (X : ℝ))
-    (hc : 0 ≤ c) (hKH : 112 * c * (K : ℝ) ≤ (H : ℝ)) :
+/-- **小滞后段（可证）**：筛法给出的逐滞后上界 `hsieve`（形式 `T_k ≤ c·X`，
+其中 `c = 8·𝔖(k)` 的粗化，例如 `c = 16` 或 `32`）加上权重占比条件
+`hKH : 112·c·K ≤ H`，给出 `∑_{k≤K}(H−k)·T_k ≤ X·H²/112`。
+
+对 `c = 16`（需要 `𝔖(k) ≤ 2`）取 `K ≤ H/1792`；对 `c = 32`（`𝔖(k) ≤ 4`）取 `K ≤ H/3584`。
+若把小滞后段再缩小 10 倍（`K ≤ H/17920`），额度降到 `1/1120`，
+对角项的额度从 `69/2800` 增加到 `57/1400`（见下方预算一节）。 -/
+lemma small_lags_bound (a : ℕ → ℝ) (X H K : ℕ) (hX : 1 ≤ X) (hH : H ≤ X)
+    (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1) (c : ℕ)
+    (hsieve : ∀ k ∈ Finset.Icc 1 K, corr a X H k ≤ (c : ℝ) * (X : ℝ))
+    (hKH : 112 * c * K ≤ H) :
     weightCorr a X H K ≤ (1 / 112 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
   classical
-  unfold weightCorr
-  have h1 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
-      ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ)) := by
-    refine Finset.sum_le_sum ?_
-    intro k hk
-    exact mul_le_mul_of_nonneg_left (hsieve k hk) (Nat.cast_nonneg _)
-  have h2 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ))
-      = (c * (X : ℝ)) * ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) := by
-    rw [Finset.mul_sum]
-    refine Finset.sum_congr rfl ?_
-    intro k _
-    ring
-  have h3 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) ≤ (K : ℝ) * (H : ℝ) := by
-    calc ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)
+  have hcard : (Finset.Icc 1 K).card ≤ K := by
+    rw [Nat.card_Icc]
+    omega
+  have hwk : (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)) ≤ (K : ℝ) * (H : ℝ) := by
+    calc (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ))
         ≤ ∑ k ∈ Finset.Icc 1 K, (H : ℝ) := by
           refine Finset.sum_le_sum ?_
-          intro k _
-          exact_mod_cast Nat.sub_le H k
-      _ = (K : ℝ) * (H : ℝ) := by
-          rw [Finset.sum_const, nsmul_eq_mul]
-          have hcard : (Finset.Icc 1 K).card = K := by
-            rw [Nat.card_Icc]
-            omega
-          rw [hcard]
-  have hX0 : (0 : ℝ) ≤ (X : ℝ) := Nat.cast_nonneg X
-  have hK0 : (0 : ℝ) ≤ (K : ℝ) := Nat.cast_nonneg K
-  have hH0 : (0 : ℝ) ≤ (H : ℝ) := Nat.cast_nonneg H
-  have h4 : (c * (X : ℝ)) * ((K : ℝ) * (H : ℝ))
-      ≤ (1 / 112 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
-    have hstep : (112 * c * (K : ℝ)) * ((X : ℝ) * (H : ℝ))
-        ≤ (H : ℝ) * ((X : ℝ) * (H : ℝ)) :=
-      mul_le_mul_of_nonneg_right hKH (mul_nonneg hX0 hH0)
-    nlinarith [hstep, hX0, hH0]
-  calc ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
-      ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ)) := h1
-    _ = (c * (X : ℝ)) * ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) := h2
-    _ ≤ (c * (X : ℝ)) * ((K : ℝ) * (H : ℝ)) :=
-        mul_le_mul_of_nonneg_left h3 (mul_nonneg hc hX0)
-    _ ≤ (1 / 112 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := h4
+          intro k hk
+          rw [Finset.mem_Icc] at hk
+          have hkH : k ≤ H := by omega
+          have hle : ((H - k : ℕ) : ℝ) ≤ (H : ℝ) := by
+            exact_mod_cast (by omega : H - k ≤ H)
+          linarith
+      _ = (Finset.Icc 1 K).card * (H : ℝ) := by rw [Finset.sum_const, nsmul_eq_mul]
+      _ ≤ (K : ℝ) * (H : ℝ) := by
+          have hcard' : ((Finset.Icc 1 K).card : ℝ) ≤ (K : ℝ) := by exact_mod_cast hcard
+          exact mul_le_mul_of_nonneg_right hcard' (by positivity)
+  have hmain : weightCorr a X H K
+      ≤ (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)) * ((c : ℝ) * (X : ℝ)) := by
+    unfold weightCorr
+    calc (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k)
+        ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * ((c : ℝ) * (X : ℝ)) := by
+          refine Finset.sum_le_sum ?_
+          intro k hk
+          exact mul_le_mul_of_nonneg_left (hsieve k hk) (by positivity)
+      _ = (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)) * ((c : ℝ) * (X : ℝ)) := by
+          rw [Finset.sum_mul]
+  have hKH' : (112 : ℝ) * (c : ℝ) * (K : ℝ) ≤ (H : ℝ) := by exact_mod_cast hKH
+  have hcK : (c : ℝ) * (K : ℝ) ≤ (H : ℝ) / 112 := by
+    nlinarith [hKH']
+  calc weightCorr a X H K
+      ≤ (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)) * ((c : ℝ) * (X : ℝ)) := hmain
+    _ ≤ ((K : ℝ) * (H : ℝ)) * ((c : ℝ) * (X : ℝ)) := by
+          have hnonneg : (0 : ℝ) ≤ (c : ℝ) * (X : ℝ) := by positivity
+          exact mul_le_mul_of_nonneg_right hwk hnonneg
+    _ = ((c : ℝ) * (K : ℝ)) * (H : ℝ) * (X : ℝ) := by ring
+    _ ≤ ((H : ℝ) / 112) * (H : ℝ) * (X : ℝ) := by
+          have h1 : ((c : ℝ) * (K : ℝ)) * (X : ℝ) ≤ ((H : ℝ) / 112) * (X : ℝ) :=
+            mul_le_mul_of_nonneg_right hcK (by positivity)
+          have h2 : ((c : ℝ) * (K : ℝ)) * (X : ℝ) * (H : ℝ)
+              ≤ ((H : ℝ) / 112) * (X : ℝ) * (H : ℝ) :=
+            mul_le_mul_of_nonneg_right h1 (by positivity)
+          convert h2 using 1 <;> ring
+    _ = (1 / 112 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by ring
 
-/-- The sharper `5.2%` sieve input: if the band width satisfies `1120·c·K ≤ H`, the
-small-lag band carries at most `1/1120` of `X·H²`.  Same argument as
-`small_lags_bound`; this is the credit used by the assembly below. -/
-lemma small_lags_bound_1120 (a : ℕ → ℝ) (X H K : ℕ) (c : ℝ)
-    (hX : 1 ≤ X) (hH : H ≤ X) (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1)
-    (hsieve : ∀ k ∈ Finset.Icc 1 K, corr a X H k ≤ c * (X : ℝ))
-    (hc : 0 ≤ c) (hKH : 1120 * c * (K : ℝ) ≤ (H : ℝ)) :
+/-- **小滞后段（`1/1120` 版）**：把筛法段再缩小 10 倍。
+
+与 `small_lags_bound`（`1/112` 版）完全平行，只把常数 `112` 换成 `1120`：
+`hsieve` 给出 `T_k ≤ c·X`，权重占比条件变成 `1120·c·K ≤ H`，于是
+`∑_{k≤K}(H−k)·T_k ≤ X·H²/1120`。
+
+用途：`second_moment_of_lag_bounds_split` 的收紧预算
+`2·(1/1120) + 2·(51/100) + 57/1400 = 17/16`（对应 `X ≳ 10^{86}`）。 -/
+lemma small_lags_bound_1120 (a : ℕ → ℝ) (X H K : ℕ) (hX : 1 ≤ X) (hH : H ≤ X)
+    (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1) (c : ℕ)
+    (hsieve : ∀ k ∈ Finset.Icc 1 K, corr a X H k ≤ (c : ℝ) * (X : ℝ))
+    (hKH : 1120 * c * K ≤ H) :
     weightCorr a X H K ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
   classical
-  unfold weightCorr
-  have h1 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
-      ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ)) := by
-    refine Finset.sum_le_sum ?_
-    intro k hk
-    exact mul_le_mul_of_nonneg_left (hsieve k hk) (Nat.cast_nonneg _)
-  have h2 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ))
-      = (c * (X : ℝ)) * ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) := by
-    rw [Finset.mul_sum]
-    refine Finset.sum_congr rfl ?_
-    intro k _
-    ring
-  have h3 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) ≤ (K : ℝ) * (H : ℝ) := by
-    calc ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)
+  have hcard : (Finset.Icc 1 K).card ≤ K := by
+    rw [Nat.card_Icc]
+    omega
+  have hwk : (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)) ≤ (K : ℝ) * (H : ℝ) := by
+    calc (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ))
         ≤ ∑ k ∈ Finset.Icc 1 K, (H : ℝ) := by
           refine Finset.sum_le_sum ?_
-          intro k _
-          exact_mod_cast Nat.sub_le H k
-      _ = (K : ℝ) * (H : ℝ) := by
-          rw [Finset.sum_const, nsmul_eq_mul]
-          have hcard : (Finset.Icc 1 K).card = K := by
-            rw [Nat.card_Icc]
-            omega
-          rw [hcard]
-  have hX0 : (0 : ℝ) ≤ (X : ℝ) := Nat.cast_nonneg X
-  have hH0 : (0 : ℝ) ≤ (H : ℝ) := Nat.cast_nonneg H
-  have h4 : (c * (X : ℝ)) * ((K : ℝ) * (H : ℝ))
-      ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
-    have hstep : (1120 * c * (K : ℝ)) * ((X : ℝ) * (H : ℝ))
-        ≤ (H : ℝ) * ((X : ℝ) * (H : ℝ)) :=
-      mul_le_mul_of_nonneg_right hKH (mul_nonneg hX0 hH0)
-    nlinarith [hstep, hX0, hH0]
-  calc ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
-      ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ)) := h1
-    _ = (c * (X : ℝ)) * ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) := h2
-    _ ≤ (c * (X : ℝ)) * ((K : ℝ) * (H : ℝ)) :=
-        mul_le_mul_of_nonneg_left h3 (mul_nonneg hc hX0)
-    _ ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := h4
+          intro k hk
+          rw [Finset.mem_Icc] at hk
+          have hkH : k ≤ H := by omega
+          have hle : ((H - k : ℕ) : ℝ) ≤ (H : ℝ) := by
+            exact_mod_cast (by omega : H - k ≤ H)
+          linarith
+      _ = (Finset.Icc 1 K).card * (H : ℝ) := by rw [Finset.sum_const, nsmul_eq_mul]
+      _ ≤ (K : ℝ) * (H : ℝ) := by
+          have hcard' : ((Finset.Icc 1 K).card : ℝ) ≤ (K : ℝ) := by exact_mod_cast hcard
+          exact mul_le_mul_of_nonneg_right hcard' (by positivity)
+  have hmain : weightCorr a X H K
+      ≤ (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)) * ((c : ℝ) * (X : ℝ)) := by
+    unfold weightCorr
+    calc (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k)
+        ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * ((c : ℝ) * (X : ℝ)) := by
+          refine Finset.sum_le_sum ?_
+          intro k hk
+          exact mul_le_mul_of_nonneg_left (hsieve k hk) (by positivity)
+      _ = (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)) * ((c : ℝ) * (X : ℝ)) := by
+          rw [Finset.sum_mul]
+  have hKH' : (1120 : ℝ) * (c : ℝ) * (K : ℝ) ≤ (H : ℝ) := by exact_mod_cast hKH
+  have hcK : (c : ℝ) * (K : ℝ) ≤ (H : ℝ) / 1120 := by
+    nlinarith [hKH']
+  calc weightCorr a X H K
+      ≤ (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)) * ((c : ℝ) * (X : ℝ)) := hmain
+    _ ≤ ((K : ℝ) * (H : ℝ)) * ((c : ℝ) * (X : ℝ)) := by
+          have hnonneg : (0 : ℝ) ≤ (c : ℝ) * (X : ℝ) := by positivity
+          exact mul_le_mul_of_nonneg_right hwk hnonneg
+    _ = ((c : ℝ) * (K : ℝ)) * (H : ℝ) * (X : ℝ) := by ring
+    _ ≤ ((H : ℝ) / 1120) * (H : ℝ) * (X : ℝ) := by
+          have h1 : ((c : ℝ) * (K : ℝ)) * (X : ℝ) ≤ ((H : ℝ) / 1120) * (X : ℝ) :=
+            mul_le_mul_of_nonneg_right hcK (by positivity)
+          have h2 : ((c : ℝ) * (K : ℝ)) * (X : ℝ) * (H : ℝ)
+              ≤ ((H : ℝ) / 1120) * (X : ℝ) * (H : ℝ) :=
+            mul_le_mul_of_nonneg_right h1 (by positivity)
+          convert h2 using 1 <;> ring
+    _ = (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by ring
 
-/-- **TODO 4 (proved once the diagonal is accounted for)**: combining the two lag
-bands with the diagonal term `H·T₀` gives the second-moment bound `h2`.  The credits
-are the ones of the corrected analysis (`1/100 + 2/1120 + 2·51/100 ≤ 17/16`). -/
-lemma second_moment_of_lag_bounds (a : ℕ → ℝ) (X H K : ℕ)
-    (hX : 1 ≤ X) (hH : H ≤ X) (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1) (hK0 : 1 ≤ K)
+/-- **开放点 → 规格单 §1 的桥**：总量口径 ⇒ 大滞后段（**已证**）。
+
+因为 `corr ≥ 0`（`corr_nonneg`）且 `k ≤ H−1` 时 `H−k ≥ 0`，"小滞后段"非负，
+于是"大滞后段"（一个子集和）不超过"全部滞后"的总和：
+
+  `∑_{k>K}(H−k)·T_k ≤ ∑_{k=1}^{H−1}(H−k)·T_k ≤ (51/100)·X·H²`.
+
+这就把 v2 中唯一的开放点消掉了：开放内容全部压缩进 `def TotalCorrBound ... : Prop`。 -/
+lemma large_lags_bound (a : ℕ → ℝ) (X H K : ℕ) (hX : 1 ≤ X) (hH : H ≤ X)
+    (ha : ∀ n, 0 ≤ a n) (hK : 1 ≤ K) (hK' : K ≤ H - 1)
+    (hT : TotalCorrBound a X H) :
+    LargeLagsBound a X H K := by
+  classical
+  have hsplit := sum_Icc_split (f := fun k => ((H - k : ℕ) : ℝ) * corr a X H k)
+    (a := 1) (b := H - 1) (c := K) (hac := hK) (hcb := hK')
+  have hterm : ∀ k ∈ Finset.Icc 1 K,
+      (0 : ℝ) ≤ ((H - k : ℕ) : ℝ) * corr a X H k := by
+    intro k hk
+    rw [Finset.mem_Icc] at hk
+    have hklt : k < H := by omega
+    have hnat : (0 : ℕ) ≤ H - k := by omega
+    have hHmk : (0 : ℝ) ≤ ((H - k : ℕ) : ℝ) := by exact_mod_cast hnat
+    exact mul_nonneg hHmk (corr_nonneg ha X H k)
+  have hsmall : (0 : ℝ) ≤ (∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k) :=
+    Finset.sum_nonneg hterm
+  have hlarge : (∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+      ≤ (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k) := by
+    rw [hsplit]
+    linarith
+  unfold LargeLagsBound
+  unfold TotalCorrBound at hT
+  exact hlarge.trans hT
+
+/-- **粘合（可证）**：小滞后段 + `LargeLagsBound` + **对角项** ⇒ 二阶矩上界。
+
+对角项 `D = H·∑_{n∈big} a n²` 是原仓库三条命题里缺失的那一项：
+`a = Λ−1`（素数处取 `log p − 1`，其余取 0）时 `D ≈ X·H·log X`，
+所以要 `D ≤ (69/2800)·X·H²` 等价于 `H ≥ 40.6·log X`（即 `X ≳ 10^{238}`）。 -/
+lemma second_moment_of_lag_bounds (a : ℕ → ℝ) (X H K : ℕ) (hX : 1 ≤ X) (hH : H ≤ X)
+    (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1) (h0 : 1 ≤ K)
+    (hA : weightCorr a X H K ≤ (1 / 112 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2)
+    (hB : LargeLagsBound a X H K)
     (hdiag : (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
-              ≤ (1 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2)
-    (hA : weightCorr a X H K ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2)
-    (hB : LargeLagsBound a X H K) :
+              ≤ (69 / 2800 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2) :
     ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2
       ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
   classical
-  have hmain := sum_sq_le_shifted a X H hX hH ha
-  have hw : ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
+  have hsplit : (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
       = weightCorr a X H K
-        + ∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k := by
-    rw [weightCorr]
-    exact sum_Icc_split (f := fun k => ((H - k : ℕ) : ℝ) * corr a X H k) hK0 hK
-  have hB' : ∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
+        + (∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k) := by
+    -- 显式给出 `a`、`b`、`c`，避免 `rw` 时隐参数无法确定
+    have h := sum_Icc_split (f := fun k => ((H - k : ℕ) : ℝ) * corr a X H k)
+      (a := 1) (b := H - 1) (c := K) (hac := by omega) (hcb := hK)
+    rw [h]
+    simp [weightCorr]
+  have hB' : (∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
       ≤ (51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := hB
-  have hsum : (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
-      + 2 * ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
-      ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
-    rw [hw]
-    nlinarith [hdiag, hA, hB']
-  exact le_trans hmain hsum
+  have hW : (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+      ≤ ((1 / 112 : ℝ) + (51 / 100 : ℝ)) * (X : ℝ) * (H : ℝ) ^ 2 := by
+    rw [hsplit]
+    have h := add_le_add hA hB'
+    linarith
+  calc (∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2)
+      ≤ (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+        + 2 * (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k) :=
+          sum_sq_le_shifted a X H hX hH ha
+    _ ≤ (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+        + 2 * (((1 / 112 : ℝ) + (51 / 100 : ℝ)) * (X : ℝ) * (H : ℝ) ^ 2) := by
+          have h2 : 2 * (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+              ≤ 2 * (((1 / 112 : ℝ) + (51 / 100 : ℝ)) * (X : ℝ) * (H : ℝ) ^ 2) :=
+              mul_le_mul_of_nonneg_left hW (by norm_num)
+          linarith
+    _ ≤ (69 / 2800 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2
+        + 2 * (((1 / 112 : ℝ) + (51 / 100 : ℝ)) * (X : ℝ) * (H : ℝ) ^ 2) := by
+          have h2 := hdiag
+          linarith
+    _ = (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by ring
 
-/-- **TODO 5 (relaxed first moment, proved)**: `∑_t S_t = X·H` is false for `a = Λ − 1`
-(the true value carries `1 − 1/log X`), so the assembly uses a mean bound.  The
-deviation is measured on the scale `X·H` — the scale of `∑_t S_t` — which is what
-makes the `1/8 = 1/16 + 1/16` split of the README come out. -/
-theorem centred_moment_of_mean_bound (a : ℕ → ℝ) (X H : ℕ)
-    (h1 : |∑ t ∈ Finset.Ico X (2 * X), winSum a H t - (X : ℝ) * (H : ℝ)|
-            ≤ (1 / 32 : ℝ) * (X : ℝ) * (H : ℝ))
+/-- **总量口径的装配（v3 主链）**：`TotalCorrBound` + 对角项 ⇒ 二阶矩上界 `17/16·X·H²`。
+
+预算：`2·(51/100) + 17/400 = 17/16`。
+其中 `17/400 = 0.0425` 是留给对角项 `D = H·∑_{n∈big} a n²` 的全部额度，
+比 v2 的 `69/2800 ≈ 0.02464` 宽了 `1.726` 倍，于是
+`D ≈ X·H·log X` 要求 `H ≥ 23.53·log X`，即 `X ≳ 10^{79}`（v2 是 `10^{237}`）。 -/
+lemma second_moment_of_lag_bounds_total (a : ℕ → ℝ) (X H : ℕ) (hX : 1 ≤ X) (hH : H ≤ X)
+    (ha : ∀ n, 0 ≤ a n)
+    (hT : TotalCorrBound a X H)
+    (hdiag : (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+              ≤ (17 / 400 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2) :
+    ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2
+      ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+  classical
+  have hsumcorr : (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+      = (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) *
+          (∑ n ∈ big X H, a n * (if n + k ∈ big X H then a (n + k) else 0))) := by
+    refine Finset.sum_congr rfl ?_
+    intro k _
+    rw [corr_eq_inner a X H k]
+  have h2 : (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+      ≤ (51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := hT
+  have hmain := sum_sq_le_shifted a X H hX hH ha
+  rw [← hsumcorr] at hmain
+  calc (∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2)
+      ≤ (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+        + 2 * (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k) := hmain
+    _ ≤ (17 / 400 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2
+        + 2 * ((51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2) := by
+          have hmul : 2 * (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+              ≤ 2 * ((51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2) :=
+            mul_le_mul_of_nonneg_left h2 (by norm_num)
+          linarith
+    _ = (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by ring
+
+/-- **两段式装配（收紧版）**：`small_lags_bound_1120` + `LargeLagsBound` + 对角项 ⇒ `17/16·X·H²`。
+
+预算：`2·(1/1120) + 2·(51/100) + 57/1400 = 17/16`（余量 `86/2800 ≈ 0.0307`，
+其中 `57/1400 = 0.040714` 是留给对角项的额度 ⇒ `H ≥ 24.56·log X`，即 `X ≳ 10^{86}`）。
+
+这里的 `LargeLagsBound` 可以由 `large_lags_bound` 从 `TotalCorrBound` 得到，
+所以本定理与 `second_moment_of_lag_bounds_total` 是同一开放输入的两种装配方式：
+总量口径给 `17/400`（`10^{79}`），两段式给 `57/1400`（`10^{86}`）。 -/
+lemma second_moment_of_lag_bounds_split (a : ℕ → ℝ) (X H K : ℕ) (hX : 1 ≤ X) (hH : H ≤ X)
+    (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1) (h0 : 1 ≤ K)
+    (hA : weightCorr a X H K ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2)
+    (hB : LargeLagsBound a X H K)
+    (hdiag : (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+              ≤ (57 / 1400 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2) :
+    ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2
+      ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+  classical
+  have hsplit : (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+      = weightCorr a X H K
+        + (∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k) := by
+    have h := sum_Icc_split (f := fun k => ((H - k : ℕ) : ℝ) * corr a X H k)
+      (a := 1) (b := H - 1) (c := K) (hac := h0) (hcb := hK)
+    rw [h]
+    simp [weightCorr]
+  have hB' : (∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+      ≤ (51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := hB
+  have hW : (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+      ≤ ((1 / 1120 : ℝ) + (51 / 100 : ℝ)) * (X : ℝ) * (H : ℝ) ^ 2 := by
+    rw [hsplit]
+    have h := add_le_add hA hB'
+    linarith
+  calc (∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2)
+      ≤ (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+        + 2 * (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k) :=
+          sum_sq_le_shifted a X H hX hH ha
+    _ ≤ (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+        + 2 * (((1 / 1120 : ℝ) + (51 / 100 : ℝ)) * (X : ℝ) * (H : ℝ) ^ 2) := by
+          have h2 : 2 * (∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k)
+              ≤ 2 * (((1 / 1120 : ℝ) + (51 / 100 : ℝ)) * (X : ℝ) * (H : ℝ) ^ 2) :=
+              mul_le_mul_of_nonneg_left hW (by norm_num)
+          linarith
+    _ ≤ (57 / 1400 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2
+        + 2 * (((1 / 1120 : ℝ) + (51 / 100 : ℝ)) * (X : ℝ) * (H : ℝ) ^ 2) := by
+          have h2 := hdiag
+          linarith
+    _ ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+          have hnum : (57 / 1400 : ℝ) + 2 * ((1 / 1120 : ℝ) + (51 / 100 : ℝ))
+              ≤ (17 / 16 : ℝ) := by norm_num
+          have hXH : (0 : ℝ) ≤ (X : ℝ) * (H : ℝ) ^ 2 := by positivity
+          have hmul := mul_le_mul_of_nonneg_right hnum hXH
+          convert hmul using 1 <;> ring
+
+
+/-! ### 预算常数（机器可检）
+
+链的预算是：`17/16 = 2·(小滞后) + 2·(大滞后) + 对角项`。
+下面三条 `example` 把三个常数关系写成可被 `norm_num` 检查的事实。 -/
+
+section Budget
+
+/-- 规格单的 2% 相对余量：`51/100 = (1 + 2%)·0.5`。 -/
+example : (51 / 100 : ℝ) = ((1 : ℝ) + 1 / 50) * (1 / 2 : ℝ) := by norm_num
+
+/-- 预算等式（小滞后 `1/112`、大滞后 `51/100`）：余下 `69/2800 ≈ 0.02464` 给对角项。 -/
+example : (17 / 16 : ℝ) = 2 * ((1 / 112 : ℝ) + (51 / 100 : ℝ)) + (69 / 2800 : ℝ) := by norm_num
+
+/-- 若把小滞后段缩到 `1/1120`，对角项额度增加到 `57/1400 ≈ 0.04071`。 -/
+example : (17 / 16 : ℝ) = 2 * ((1 / 1120 : ℝ) + (51 / 100 : ℝ)) + (57 / 1400 : ℝ) := by norm_num
+
+/-- **v3 总量口径的预算**：`2·(51/100) + 17/400 = 17/16`
+（对角项额度 `17/400 = 0.0425`，比 v2 的 `69/2800 ≈ 0.02464` 宽 `1.726` 倍）。 -/
+example : (17 / 16 : ℝ) = 2 * (51 / 100 : ℝ) + (17 / 400 : ℝ) := by norm_num
+
+/-- 两段式的等价写法：`2·(1/1120) + 2·(51/100) + 57/1400 = 17/16`。 -/
+example : (17 / 16 : ℝ) = 2 * ((1 / 1120 : ℝ) + (51 / 100 : ℝ)) + (57 / 1400 : ℝ) := by norm_num
+
+/-- README v2 的收紧版：`1/100 + 2·(1/1120) + 2·(51/100) = 2889/2800`（≤ `17/16`）。 -/
+example : (1 / 100 : ℝ) + 2 * (1 / 1120 : ℝ) + 2 * (51 / 100 : ℝ) = (2889 / 2800 : ℝ) := by norm_num
+
+/-- `17/16 − 2·(31/32) + 1 = 1/8`：`centred_moment_of_mean_bound` 的等号账
+（一阶矩偏差 `1/32` 贡献 `1/16`，二阶矩余量贡献 `1/16`）。 -/
+example : (17 / 16 : ℝ) - 2 * (31 / 32 : ℝ) + 1 = (1 / 8 : ℝ) := by norm_num
+
+end Budget
+
+
+/-- **收尾（条件式）**：一阶矩 + 二阶矩上界 ⇒ 居中二阶矩 ≤ `X·H²/16`。
+
+（`a = Λ−1` 时严格的一阶矩是 `X·H·(1 − 1/log X)`，不是 `X·H`；
+偏差项 `X·(H/log X)²` 相对 `X·H²/16` 可忽略，见 `LargeLagsBound_plan.md` §4。）
+
+**注意**：本引理的 `h1` 是严格等式 `∑_t S_t = X·H`，对 `a = Λ−1` **不成立**；
+`a = Λ−1` 的口径请用 `centred_moment_of_mean_bound`（一阶矩改成 `(1/32)·X·H` 的偏差界，
+结论 `X·H²/8`）。 -/
+theorem centred_moment_of_sq_bound (a : ℕ → ℝ) (X H : ℕ)
+    (h1 : ∑ t ∈ Finset.Ico X (2 * X), winSum a H t = (X : ℝ) * (H : ℝ))
     (h2 : ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2
             ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2) :
     ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t - (H : ℝ)) ^ 2
+      ≤ (X : ℝ) * (H : ℝ) ^ 2 / 16 := by
+  rw [Vc_identity]
+  rw [h1]
+  nlinarith [h2]
+
+/-- **收尾（`a = Λ−1` 口径）**：一阶矩**偏差界** + 二阶矩上界 ⇒ 居中二阶矩 ≤ `X·H²/8`。
+
+`a = Λ−1`（素数处取 `log p − 1`，其余取 0）时一阶矩不是严格等式 `∑_t S_t = X·H`
+（真值是 `X·H·(1 − 1/log X)`），因此把 `h1` 换成偏差界
+`|∑_t S_t − X·H| ≤ (1/32)·X·H`。
+
+账（`Vc_identity`）：
+  `∑(S−H)² = ∑S² − 2H·∑S + X·H²`
+    ≤ (17/16)·X·H² − 2·H·(31/32)·X·H + X·H²
+    = (17 − 31 + 16)/16·X·H² = (1/8)·X·H²`.
+
+其中 `1/16` 来自二阶矩余量、`1/16` 来自一阶矩偏差（`2·H·(1/32)·X·H`）。
+
+锐性：若 `h1` 与 `h2` 同时取等，则结论也取等 ⇒ 在 `1/32` 的偏差尺度下常数不能再改小。
+注意 `1/32` 这个偏差尺度对真实权 `a = log p − 1` 是**宽松**的：
+实际偏差 ≈ `X·H/log X`，故只需 `log X ≥ 32`（`X ≥ 10^{13.9}`）。 -/
+theorem centred_moment_of_mean_bound (a : ℕ → ℝ) (X H : ℕ)
+    (h1 : |(∑ t ∈ Finset.Ico X (2 * X), winSum a H t) - (X : ℝ) * (H : ℝ)|
+            ≤ (1 / 32 : ℝ) * (X : ℝ) * (H : ℝ))
+    (h2 : (∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2)
+            ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2) :
+    (∑ t ∈ Finset.Ico X (2 * X), (winSum a H t - (H : ℝ)) ^ 2)
       ≤ (1 / 8 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
-  have hv := Vc_identity a X H
-  have hlo : (X : ℝ) * (H : ℝ) - (1 / 32 : ℝ) * (X : ℝ) * (H : ℝ)
-      ≤ ∑ t ∈ Finset.Ico X (2 * X), winSum a H t := by
-    have := (abs_le.mp h1).1
-    linarith
-  nlinarith [hv, hlo, h2]
+  rw [Vc_identity]
+  have habs := abs_le.mp h1
+  have hS : (∑ t ∈ Finset.Ico X (2 * X), winSum a H t)
+      ≥ (31 / 32 : ℝ) * (X : ℝ) * (H : ℝ) := by
+    nlinarith [habs.1, habs.2]
+  have hmul : (2 : ℝ) * (H : ℝ) * (31 / 32 : ℝ) * (X : ℝ) * (H : ℝ)
+      ≤ (2 : ℝ) * (H : ℝ) * (∑ t ∈ Finset.Ico X (2 * X), winSum a H t) := by
+    have h := mul_le_mul_of_nonneg_left hS (by positivity : (0 : ℝ) ≤ 2 * (H : ℝ))
+    nlinarith [h]
+  nlinarith [h2, hmul]
 
 
 end WindowMoments
