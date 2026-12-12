@@ -496,6 +496,209 @@ theorem sum_sq_le_shifted (a : ℕ → ℝ) (X H : ℕ) (hX : 1 ≤ X) (hH : H �
   exact le_of_eq (weighted_eq_shifted a (big X H) H)
 
 
+
+/-! ## Gate B, corrected decomposition
+
+Everything above is proved.  The statements below replace the previous (falsified)
+stubs; see `README.md` for the counterexamples and the corrected constants.
+
+Scales (`H ≤ X`, everything relative to `X·H²`):
+
+* the triangular-weighted correlation `∑_k (H−k)·T_k` has main term ≈ `0.504·X·H²`;
+* the small-lag band (`k ≤ K`, the 8x band of `PrimePairEight`) is credited `1/1120`
+  (the 5.2% scenario of the analysis; the coarser `1/112` version is proved above);
+* the diagonal is credited `1/100` and the large-lag band `51/100`, so that
+  `1/100 + 2·(1/1120) + 2·(51/100) = 1.0318… ≤ 17/16` and the assembly closes;
+* the Hardy–Littlewood input is therefore a *relative* accuracy requirement on the
+  large-lag weighted correlation (`51/100` against a main term `≈ 0.504`), not an
+  absolute credit.
+
+Two corrections relative to the previous hand-off:
+
+* the first-moment deviation bound is on the scale `X·H` — the scale of `∑_t S_t` —
+  and not `X·H²`; with the old `X·H²` scale the statement is false (`X = 2`, `H = 16`,
+  `a 3 = −16`, `a 19 = 16` satisfies the hypotheses and violates the conclusion);
+* the three lag-band credits have to satisfy `hdiag + 2·hA + 2·hB ≤ 17/16`, otherwise
+  the conclusion cannot follow from them: the old credits `1/2 + 2/112 + 2·53/100 =
+  2209/1400` exceed `17/16` (and a constant-sequence counterexample exists).
+
+The one genuinely open input is `LargeLagsBound` (Hardy–Littlewood type); it is kept
+as a named proposition consumed as a hypothesis, so every declaration below is proved.
+-/
+
+/-- The lag-`k` correlation `T_k = ∑_{n ∈ big, n+k ∈ big} a n · a (n+k)`. -/
+noncomputable def corr (a : ℕ → ℝ) (X H k : ℕ) : ℝ :=
+  ∑ n ∈ big X H, a n * (if n + k ∈ big X H then a (n + k) else 0)
+
+/-- The triangular-weighted sum `∑_{k=1}^{K} (H − k)·T_k`. -/
+noncomputable def weightCorr (a : ℕ → ℝ) (X H K : ℕ) : ℝ :=
+  ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
+
+/-- **The open Hardy–Littlewood-type input** (previously `large_lags_bound`): the
+large-lag band `K < k < H` carries at most `51/100` of `X·H²`.  This is *not* proved
+here — the analytic estimate has to supply it.  It enters the assembly below as the
+explicit hypothesis `hB` of `second_moment_of_lag_bounds`, never as an axiom. -/
+def LargeLagsBound (a : ℕ → ℝ) (X H K : ℕ) : Prop :=
+  ∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
+    ≤ (51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2
+
+/-- **TODO 1 (combinatorial, proved)**: split an `Icc` sum at `c`. -/
+lemma sum_Icc_split (f : ℕ → ℝ) {a c b : ℕ} (hac : a ≤ c) (hcb : c ≤ b) :
+    ∑ k ∈ Finset.Icc a b, f k
+      = ∑ k ∈ Finset.Icc a c, f k + ∑ k ∈ Finset.Icc (c + 1) b, f k := by
+  classical
+  have hdisj : Disjoint (Finset.Icc a c) (Finset.Icc (c + 1) b) := by
+    rw [Finset.disjoint_left]
+    intro x hx1 hx2
+    simp only [Finset.mem_Icc] at hx1 hx2
+    omega
+  rw [← Finset.sum_union hdisj]
+  congr 1
+  ext x
+  simp only [Finset.mem_Icc, Finset.mem_union]
+  omega
+
+/-- **TODO 2 (proved with the sieve input)**: the small-lag band carries at most
+`1/112` of `X·H²`.  `hsieve` is the per-lag bound supplied by `PrimePairEight`
+(an 8x upper bound), `hKH` is the band-width condition `112·c·K ≤ H`. -/
+lemma small_lags_bound (a : ℕ → ℝ) (X H K : ℕ) (c : ℝ)
+    (hX : 1 ≤ X) (hH : H ≤ X) (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1)
+    (hsieve : ∀ k ∈ Finset.Icc 1 K, corr a X H k ≤ c * (X : ℝ))
+    (hc : 0 ≤ c) (hKH : 112 * c * (K : ℝ) ≤ (H : ℝ)) :
+    weightCorr a X H K ≤ (1 / 112 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+  classical
+  unfold weightCorr
+  have h1 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
+      ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ)) := by
+    refine Finset.sum_le_sum ?_
+    intro k hk
+    exact mul_le_mul_of_nonneg_left (hsieve k hk) (Nat.cast_nonneg _)
+  have h2 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ))
+      = (c * (X : ℝ)) * ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl ?_
+    intro k _
+    ring
+  have h3 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) ≤ (K : ℝ) * (H : ℝ) := by
+    calc ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)
+        ≤ ∑ k ∈ Finset.Icc 1 K, (H : ℝ) := by
+          refine Finset.sum_le_sum ?_
+          intro k _
+          exact_mod_cast Nat.sub_le H k
+      _ = (K : ℝ) * (H : ℝ) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+          have hcard : (Finset.Icc 1 K).card = K := by
+            rw [Nat.card_Icc]
+            omega
+          rw [hcard]
+  have hX0 : (0 : ℝ) ≤ (X : ℝ) := Nat.cast_nonneg X
+  have hK0 : (0 : ℝ) ≤ (K : ℝ) := Nat.cast_nonneg K
+  have hH0 : (0 : ℝ) ≤ (H : ℝ) := Nat.cast_nonneg H
+  have h4 : (c * (X : ℝ)) * ((K : ℝ) * (H : ℝ))
+      ≤ (1 / 112 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+    have hstep : (112 * c * (K : ℝ)) * ((X : ℝ) * (H : ℝ))
+        ≤ (H : ℝ) * ((X : ℝ) * (H : ℝ)) :=
+      mul_le_mul_of_nonneg_right hKH (mul_nonneg hX0 hH0)
+    nlinarith [hstep, hX0, hH0]
+  calc ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
+      ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ)) := h1
+    _ = (c * (X : ℝ)) * ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) := h2
+    _ ≤ (c * (X : ℝ)) * ((K : ℝ) * (H : ℝ)) :=
+        mul_le_mul_of_nonneg_left h3 (mul_nonneg hc hX0)
+    _ ≤ (1 / 112 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := h4
+
+/-- The sharper `5.2%` sieve input: if the band width satisfies `1120·c·K ≤ H`, the
+small-lag band carries at most `1/1120` of `X·H²`.  Same argument as
+`small_lags_bound`; this is the credit used by the assembly below. -/
+lemma small_lags_bound_1120 (a : ℕ → ℝ) (X H K : ℕ) (c : ℝ)
+    (hX : 1 ≤ X) (hH : H ≤ X) (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1)
+    (hsieve : ∀ k ∈ Finset.Icc 1 K, corr a X H k ≤ c * (X : ℝ))
+    (hc : 0 ≤ c) (hKH : 1120 * c * (K : ℝ) ≤ (H : ℝ)) :
+    weightCorr a X H K ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+  classical
+  unfold weightCorr
+  have h1 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
+      ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ)) := by
+    refine Finset.sum_le_sum ?_
+    intro k hk
+    exact mul_le_mul_of_nonneg_left (hsieve k hk) (Nat.cast_nonneg _)
+  have h2 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ))
+      = (c * (X : ℝ)) * ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl ?_
+    intro k _
+    ring
+  have h3 : ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) ≤ (K : ℝ) * (H : ℝ) := by
+    calc ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ)
+        ≤ ∑ k ∈ Finset.Icc 1 K, (H : ℝ) := by
+          refine Finset.sum_le_sum ?_
+          intro k _
+          exact_mod_cast Nat.sub_le H k
+      _ = (K : ℝ) * (H : ℝ) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+          have hcard : (Finset.Icc 1 K).card = K := by
+            rw [Nat.card_Icc]
+            omega
+          rw [hcard]
+  have hX0 : (0 : ℝ) ≤ (X : ℝ) := Nat.cast_nonneg X
+  have hH0 : (0 : ℝ) ≤ (H : ℝ) := Nat.cast_nonneg H
+  have h4 : (c * (X : ℝ)) * ((K : ℝ) * (H : ℝ))
+      ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+    have hstep : (1120 * c * (K : ℝ)) * ((X : ℝ) * (H : ℝ))
+        ≤ (H : ℝ) * ((X : ℝ) * (H : ℝ)) :=
+      mul_le_mul_of_nonneg_right hKH (mul_nonneg hX0 hH0)
+    nlinarith [hstep, hX0, hH0]
+  calc ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * corr a X H k
+      ≤ ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) * (c * (X : ℝ)) := h1
+    _ = (c * (X : ℝ)) * ∑ k ∈ Finset.Icc 1 K, ((H - k : ℕ) : ℝ) := h2
+    _ ≤ (c * (X : ℝ)) * ((K : ℝ) * (H : ℝ)) :=
+        mul_le_mul_of_nonneg_left h3 (mul_nonneg hc hX0)
+    _ ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := h4
+
+/-- **TODO 4 (proved once the diagonal is accounted for)**: combining the two lag
+bands with the diagonal term `H·T₀` gives the second-moment bound `h2`.  The credits
+are the ones of the corrected analysis (`1/100 + 2/1120 + 2·51/100 ≤ 17/16`). -/
+lemma second_moment_of_lag_bounds (a : ℕ → ℝ) (X H K : ℕ)
+    (hX : 1 ≤ X) (hH : H ≤ X) (ha : ∀ n, 0 ≤ a n) (hK : K ≤ H - 1) (hK0 : 1 ≤ K)
+    (hdiag : (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+              ≤ (1 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2)
+    (hA : weightCorr a X H K ≤ (1 / 1120 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2)
+    (hB : LargeLagsBound a X H K) :
+    ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2
+      ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+  classical
+  have hmain := sum_sq_le_shifted a X H hX hH ha
+  have hw : ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
+      = weightCorr a X H K
+        + ∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k := by
+    rw [weightCorr]
+    exact sum_Icc_split (f := fun k => ((H - k : ℕ) : ℝ) * corr a X H k) hK0 hK
+  have hB' : ∑ k ∈ Finset.Icc (K + 1) (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
+      ≤ (51 / 100 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := hB
+  have hsum : (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+      + 2 * ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) * corr a X H k
+      ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+    rw [hw]
+    nlinarith [hdiag, hA, hB']
+  exact le_trans hmain hsum
+
+/-- **TODO 5 (relaxed first moment, proved)**: `∑_t S_t = X·H` is false for `a = Λ − 1`
+(the true value carries `1 − 1/log X`), so the assembly uses a mean bound.  The
+deviation is measured on the scale `X·H` — the scale of `∑_t S_t` — which is what
+makes the `1/8 = 1/16 + 1/16` split of the README come out. -/
+theorem centred_moment_of_mean_bound (a : ℕ → ℝ) (X H : ℕ)
+    (h1 : |∑ t ∈ Finset.Ico X (2 * X), winSum a H t - (X : ℝ) * (H : ℝ)|
+            ≤ (1 / 32 : ℝ) * (X : ℝ) * (H : ℝ))
+    (h2 : ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2
+            ≤ (17 / 16 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2) :
+    ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t - (H : ℝ)) ^ 2
+      ≤ (1 / 8 : ℝ) * (X : ℝ) * (H : ℝ) ^ 2 := by
+  have hv := Vc_identity a X H
+  have hlo : (X : ℝ) * (H : ℝ) - (1 / 32 : ℝ) * (X : ℝ) * (H : ℝ)
+      ≤ ∑ t ∈ Finset.Ico X (2 * X), winSum a H t := by
+    have := (abs_le.mp h1).1
+    linarith
+  nlinarith [hv, hlo, h2]
+
+
 end WindowMoments
-
-

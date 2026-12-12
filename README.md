@@ -28,6 +28,14 @@ sum over `n`:
 | `shift_reindex` | reindex the upper triangle by the lag `k = m − n` |
 | `weighted_eq_shifted` | `∑_{n,m} a n a m (H − |n−m|) = H·T₀ + 2∑_{1≤k≤H−1}(H−k)·T_k` |
 | `sum_sq_le_shifted` | **the final form**: `∑_t S_t² ≤ H·T₀ + 2∑_{1≤k≤H−1}(H−k)·T_k` |
+| `corr` | the lag-`k` correlation `T_k = ∑_{n ∈ big, n+k ∈ big} a n · a (n+k)` |
+| `weightCorr` | the triangular-weighted band `∑_{k=1}^{K} (H−k)·T_k` |
+| `sum_Icc_split` | split an `Icc` sum at `c`: `∑_{k∈[a,b]} = ∑_{k∈[a,c]} + ∑_{k∈[c+1,b]}` |
+| `small_lags_bound` | an 8x sieve bound plus `112·c·K ≤ H` gives `weightCorr ≤ X·H²/112` |
+| `small_lags_bound_1120` | sharper: `1120·c·K ≤ H` gives `weightCorr ≤ X·H²/1120` |
+| `LargeLagsBound` | **the open Hardy–Littlewood-type input** (a `Prop`, not proved): the large-lag band is `≤ 51/100 · X·H²` |
+| `second_moment_of_lag_bounds` | `∑_t S_t² ≤ 17/16 · X·H²` from the diagonal and the two lag bands |
+| `centred_moment_of_mean_bound` | `∑_t (S_t − H)² ≤ 1/8 · X·H²` from a first-moment deviation and the second moment |
 
 With `T_k = ∑_{n ∈ [X+1, 2X−1+H]} a n · a (n+k)` restricted to the window union, the last
 two lines are the usual regrouping of the triangular weight into shift correlations:
@@ -40,6 +48,43 @@ of shifts `h < H` with `|n − m| ≤ h`; it is proved here for reuse but the re
 takes the indicator route, which needs no further exchange of sums.
 
 `big` is the set `[X+1, 2X−1+H]` of points that some window covers.
+
+## Gate B: the corrected decomposition
+
+The last block assembles the moments.  Writing `T_k` for the lag-`k` correlation and
+`H·T₀` for the diagonal, `sum_sq_le_shifted` says
+
+```
+∑_t S_t²  ≤  H·T₀ + 2·∑_{1≤k≤H−1} (H−k)·T_k ,
+```
+
+and splitting the lag band at `K` (`sum_Icc_split`) gives
+
+```
+∑_t S_t²  ≤  diag + 2·(small band) + 2·(large band) .
+```
+
+The credits used are `diag ≤ 1/100`, `small ≤ 1/1120`, `large ≤ 51/100` (all relative to
+`X·H²`); since `1/100 + 2/1120 + 2·51/100 = 1.0318… ≤ 17/16`, this yields
+`∑_t S_t² ≤ 17/16·X·H²`, and with a first-moment deviation `|∑_t S_t − X·H| ≤ X·H/32`
+the `Vc_identity` turns it into `∑_t (S_t − H)² ≤ 1/8·X·H²`.  The `1/8` is exactly the
+`1/16` second-moment excess plus the `1/16` that the mean deviation contributes.
+
+The one input that is **not** proved here is the large-lag estimate `LargeLagsBound`
+— a Hardy–Littlewood type weighted pair-correlation bound.  It appears as a named
+`Prop` and enters as an explicit hypothesis of `second_moment_of_lag_bounds`; no axiom
+is introduced, and every declaration in the file is proved.
+
+Two constants were corrected after counterexamples:
+
+* the first-moment deviation must be measured on the scale `X·H` (the scale of
+  `∑_t S_t`), not `X·H²` — with the `X·H²` scale the implication fails
+  (`X = 2`, `H = 16`, `a 3 = −16`, `a 19 = 16` satisfies both bounds and gives
+  `∑_t (S_t − H)² = 1024` against the claimed `64`);
+* the credits must add up: `diag + 2·small + 2·large ≤ 17/16`.  The earlier
+  `1/2 + 2/112 + 2·53/100 = 2209/1400` exceeds `17/16`, and indeed fails for the
+  constant sequence `a n = M` with `M² = 1.07`, `X = 5·10⁷`, `H = 500`, `K = 4`
+  (all three hypotheses hold, while `∑_t S_t² = 1.07·X·H² > 17/16·X·H²`).
 
 ## Why these
 
@@ -69,7 +114,9 @@ Every lemma was checked against that exact pair; the file has no unfinished proo
 Extracted from an internal working document (the "Gate A" note of a window-majority
 calculation) where these identities were needed to bound a centred second moment.
 They are published here because they are reusable and self-contained, not because
-they are tied to that application.
+they are tied to that application.  The Gate B assembly at the end carries the same
+provenance; its only unfinished piece is the analytic input `LargeLagsBound`, which is
+kept as an explicit hypothesis rather than as an axiom.
 
 ## Licence
 
