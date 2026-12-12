@@ -275,4 +275,29 @@ theorem Vc_identity (a : ℕ → ℝ) (X H : ℕ) :
           ← Finset.mul_sum]
         simp [nsmul_eq_mul]
 
+/-- The triangular weight as a count of shifts: `H - d` is the number of `h < H`
+with `d ≤ h` (with the usual `ℕ` subtraction, saturating at `0`). -/
+theorem triangle_weight (H d : ℕ) :
+    ((H - d : ℕ) : ℝ) = ∑ h ∈ Finset.range H, (if d ≤ h then (1 : ℝ) else 0) := by
+  induction H with
+  | zero => simp
+  | succ n ih =>
+      rw [Finset.sum_range_succ]
+      by_cases h : d ≤ n
+      · have hsub : n + 1 - d = (n - d) + 1 := Nat.succ_sub h
+        rw [if_pos h, hsub]
+        push_cast
+        rw [ih]
+      · have hn : n < d := Nat.lt_of_not_le h
+        have hz : n + 1 - d = 0 := by omega
+        rw [if_neg h, hz]
+        have hzero : (∑ x ∈ Finset.range n, (if d ≤ x then (1 : ℝ) else 0)) = 0 := by
+          apply Finset.sum_eq_zero
+          intro x hx
+          rw [Finset.mem_range] at hx
+          rw [if_neg]
+          omega
+        rw [hzero]
+        norm_num
+
 end WindowMoments

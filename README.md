@@ -21,6 +21,12 @@ sum over `n`:
 | `coverCount2_le` | `coverCount2 n m ≤ H − (max n m − min n m)` for `H ≤ X` |
 | `sum_sq_eq_coverCount2` | `∑_t S_t² = ∑_{n,m} a n · a m · coverCount2 n m` |
 | `sum_sq_le_weighted` | `∑_t S_t² ≤ ∑_{n,m} a n · a m · (H − |n − m|)` for `a ≥ 0`, `H ≤ X` |
+| `triangle_weight` | `H − d` is the number of `h < H` with `d ≤ h` (the first step of regrouping the triangle as a sum over shifts) |
+
+`triangle_weight` is the pointwise identity that rewrites the triangular weight as a
+count of shifts; summing it over the pair `(n,m)` and exchanging the order of summation
+is what produces the usual `H·T₀ + 2∑_{h<H}(H−h)·T_h` form, where
+`T_h = ∑_n a n · a (n+h)` is the shifted correlation of `a`.
 
 `big` is the set `[X+1, 2X−1+H]` of points that some window covers.
 
