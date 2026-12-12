@@ -300,4 +300,200 @@ theorem triangle_weight (H d : ℕ) :
         rw [hzero]
         norm_num
 
+
+/-! ## Regrouping into shift correlations
+
+The diagonal carries the full weight `H` (`diag_weight`), splitting a symmetric double sum
+into diagonal plus twice the upper triangle (`sym2_split`) and reindexing that triangle by
+the lag `k = m - n` (`shift_reindex`) gives `weighted_eq_shifted`, and combined with the
+already proved `sum_sq_le_weighted` this yields `sum_sq_le_shifted`.
+-/
+
+/-- The diagonal contributes the full weight `H`. -/
+lemma diag_weight (a : ℕ → ℝ) (s : Finset ℕ) (H : ℕ) :
+    ∑ n ∈ s, a n * a n * ((H : ℕ) : ℝ) = (H : ℝ) * ∑ n ∈ s, (a n) ^ 2 := by
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl ?_
+  intro n _
+  ring
+
+/-- A symmetric double sum is the diagonal plus twice the upper triangle. -/
+lemma sym2_split (f : ℕ → ℕ → ℝ) (s : Finset ℕ)
+    (hsym : ∀ n m, f n m = f m n) :
+    ∑ n ∈ s, ∑ m ∈ s, f n m
+      = (∑ n ∈ s, f n n)
+        + 2 * ∑ n ∈ s, ∑ m ∈ s.filter (fun m => n < m), f n m := by
+  classical
+  have hsplit : ∀ n ∈ s, ∑ m ∈ s, f n m
+      = (∑ m ∈ s, (if m < n then f n m else 0))
+        + (∑ m ∈ s, (if m = n then f n m else 0))
+        + (∑ m ∈ s, (if n < m then f n m else 0)) := by
+    intro n _
+    rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl ?_
+    intro m _
+    by_cases h1 : m < n
+    · have h2 : ¬ (m = n) := by omega
+      have h3 : ¬ (n < m) := by omega
+      rw [if_pos h1, if_neg h2, if_neg h3]
+      ring
+    · by_cases h2 : m = n
+      · subst h2
+        simp
+      · have h3 : n < m := by omega
+        rw [if_neg h1, if_neg h2, if_pos h3]
+        ring
+  have hmid : (∑ n ∈ s, ∑ m ∈ s, (if m = n then f n m else 0)) = ∑ n ∈ s, f n n := by
+    refine Finset.sum_congr rfl ?_
+    intro n hn
+    rw [Finset.sum_ite_eq' s n (fun m => f n m), if_pos hn]
+  have hlow : (∑ n ∈ s, ∑ m ∈ s, (if m < n then f n m else 0))
+      = ∑ n ∈ s, ∑ m ∈ s, (if n < m then f n m else 0) := by
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl ?_
+    intro a _
+    refine Finset.sum_congr rfl ?_
+    intro b _
+    rw [hsym b a]
+  have hC : (∑ n ∈ s, ∑ m ∈ s, (if n < m then f n m else 0))
+      = ∑ n ∈ s, ∑ m ∈ s.filter (fun m => n < m), f n m := by
+    refine Finset.sum_congr rfl ?_
+    intro n _
+    exact (Finset.sum_filter (s := s) (p := fun m => n < m) (f := fun m => f n m)).symm
+  calc ∑ n ∈ s, ∑ m ∈ s, f n m
+      = ∑ n ∈ s, ((∑ m ∈ s, (if m < n then f n m else 0))
+            + (∑ m ∈ s, (if m = n then f n m else 0))
+            + (∑ m ∈ s, (if n < m then f n m else 0))) := Finset.sum_congr rfl hsplit
+    _ = (∑ n ∈ s, ∑ m ∈ s, (if m < n then f n m else 0))
+          + (∑ n ∈ s, ∑ m ∈ s, (if m = n then f n m else 0))
+          + (∑ n ∈ s, ∑ m ∈ s, (if n < m then f n m else 0)) := by
+        rw [Finset.sum_add_distrib, Finset.sum_add_distrib]
+    _ = (∑ n ∈ s, f n n) + 2 * ∑ n ∈ s, ∑ m ∈ s.filter (fun m => n < m), f n m := by
+        rw [hlow, hC, hmid]
+        ring
+
+/-- Pointwise reindexing of a single pair by the lag `k = m - n` (the terms with
+`k ≥ H` carry weight `0`, which is why `Icc 1 (H - 1)` loses nothing). -/
+lemma shift_ite (a : ℕ → ℝ) (H n m : ℕ) :
+    (∑ k ∈ Finset.Icc 1 (H - 1),
+        (if m = n + k then a n * a m * ((H - k : ℕ) : ℝ) else 0))
+      = (if n < m then a n * a m * ((H - (m - n) : ℕ) : ℝ) else 0) := by
+  by_cases hnm : n < m
+  · rw [if_pos hnm]
+    by_cases hk : m - n ≤ H - 1
+    · have hk1 : 1 ≤ m - n := by omega
+      have hkmem : m - n ∈ Finset.Icc 1 (H - 1) := Finset.mem_Icc.mpr ⟨hk1, hk⟩
+      rw [Finset.sum_eq_single (m - n) ?_ (fun h => absurd hkmem h)]
+      · rw [if_pos (by omega : m = n + (m - n))]
+      · intro b hb hne
+        rw [if_neg]
+        intro h
+        exact hne (by omega)
+    · have hH : H ≤ m - n := by omega
+      have hz : (H - (m - n) : ℕ) = 0 := by omega
+      rw [hz]
+      simp only [Nat.cast_zero, mul_zero]
+      rw [Finset.sum_eq_zero]
+      intro b hb
+      rw [if_neg]
+      intro h
+      rw [Finset.mem_Icc] at hb
+      omega
+  · rw [if_neg hnm]
+    rw [Finset.sum_eq_zero]
+    intro b hb
+    rw [if_neg]
+    intro h
+    rw [Finset.mem_Icc] at hb
+    omega
+
+/-- Reindex the upper triangle by the lag `k = m - n`. -/
+lemma shift_reindex (a : ℕ → ℝ) (s : Finset ℕ) (H : ℕ) :
+    ∑ n ∈ s, ∑ m ∈ s.filter (fun m => n < m),
+        a n * a m * ((H - (m - n) : ℕ) : ℝ)
+      = ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) *
+          (∑ n ∈ s, a n * (if n + k ∈ s then a (n + k) else 0)) := by
+  classical
+  have hinner : ∀ n ∈ s,
+      (∑ m ∈ s.filter (fun m => n < m), a n * a m * ((H - (m - n) : ℕ) : ℝ))
+        = ∑ k ∈ Finset.Icc 1 (H - 1),
+            ((H - k : ℕ) : ℝ) * (a n * (if n + k ∈ s then a (n + k) else 0)) := by
+    intro n _
+    calc (∑ m ∈ s.filter (fun m => n < m), a n * a m * ((H - (m - n) : ℕ) : ℝ))
+        = ∑ m ∈ s, ∑ k ∈ Finset.Icc 1 (H - 1),
+            (if m = n + k then a n * a m * ((H - k : ℕ) : ℝ) else 0) := by
+          rw [Finset.sum_filter]
+          refine Finset.sum_congr rfl ?_
+          intro m _
+          exact (shift_ite a H n m).symm
+      _ = ∑ k ∈ Finset.Icc 1 (H - 1), ∑ m ∈ s,
+            (if m = n + k then a n * a m * ((H - k : ℕ) : ℝ) else 0) :=
+          Finset.sum_comm
+      _ = ∑ k ∈ Finset.Icc 1 (H - 1),
+            ((H - k : ℕ) : ℝ) * (a n * (if n + k ∈ s then a (n + k) else 0)) := by
+          refine Finset.sum_congr rfl ?_
+          intro k _
+          rw [Finset.sum_ite_eq' s (n + k) (fun m => a n * a m * ((H - k : ℕ) : ℝ))]
+          by_cases hk : n + k ∈ s
+          · rw [if_pos hk, if_pos hk]
+            ring
+          · rw [if_neg hk, if_neg hk]
+            ring
+  calc ∑ n ∈ s, ∑ m ∈ s.filter (fun m => n < m), a n * a m * ((H - (m - n) : ℕ) : ℝ)
+      = ∑ n ∈ s, ∑ k ∈ Finset.Icc 1 (H - 1),
+            ((H - k : ℕ) : ℝ) * (a n * (if n + k ∈ s then a (n + k) else 0)) :=
+        Finset.sum_congr rfl hinner
+    _ = ∑ k ∈ Finset.Icc 1 (H - 1), ∑ n ∈ s,
+            ((H - k : ℕ) : ℝ) * (a n * (if n + k ∈ s then a (n + k) else 0)) :=
+        Finset.sum_comm
+    _ = ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) *
+          (∑ n ∈ s, a n * (if n + k ∈ s then a (n + k) else 0)) := by
+        refine Finset.sum_congr rfl ?_
+        intro k _
+        rw [Finset.mul_sum]
+
+/-- The weighted double sum equals the diagonal plus twice the shift correlations. -/
+lemma weighted_eq_shifted (a : ℕ → ℝ) (s : Finset ℕ) (H : ℕ) :
+    ∑ n ∈ s, ∑ m ∈ s, a n * a m * ((H - (max n m - min n m) : ℕ) : ℝ)
+      = (H : ℝ) * (∑ n ∈ s, (a n) ^ 2)
+        + 2 * ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) *
+            (∑ n ∈ s, a n * (if n + k ∈ s then a (n + k) else 0)) := by
+  classical
+  have hsym : ∀ n m : ℕ,
+      a n * a m * ((H - (max n m - min n m) : ℕ) : ℝ)
+        = a m * a n * ((H - (max m n - min m n) : ℕ) : ℝ) := by
+    intro n m
+    rw [max_comm n m, min_comm n m, mul_comm (a n) (a m)]
+  rw [sym2_split (fun n m => a n * a m * ((H - (max n m - min n m) : ℕ) : ℝ)) s hsym]
+  have hdiag : (∑ n ∈ s, a n * a n * ((H - (max n n - min n n) : ℕ) : ℝ))
+      = (H : ℝ) * ∑ n ∈ s, (a n) ^ 2 := by
+    rw [← diag_weight a s H]
+    refine Finset.sum_congr rfl ?_
+    intro n _
+    simp [max_self, min_self]
+  have hupper : (∑ n ∈ s, ∑ m ∈ s.filter (fun m => n < m),
+        a n * a m * ((H - (max n m - min n m) : ℕ) : ℝ))
+      = ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) *
+          (∑ n ∈ s, a n * (if n + k ∈ s then a (n + k) else 0)) := by
+    rw [← shift_reindex a s H]
+    refine Finset.sum_congr rfl ?_
+    intro n _
+    refine Finset.sum_congr rfl ?_
+    intro m hm
+    rw [Finset.mem_filter] at hm
+    have hlt : n < m := hm.2
+    rw [max_eq_right (le_of_lt hlt), min_eq_left (le_of_lt hlt)]
+  rw [hdiag, hupper]
+
+/-- The final form: window-moment bound in terms of shift correlations. -/
+theorem sum_sq_le_shifted (a : ℕ → ℝ) (X H : ℕ) (hX : 1 ≤ X) (hH : H ≤ X)
+    (ha : ∀ n, 0 ≤ a n) :
+    ∑ t ∈ Finset.Ico X (2 * X), (winSum a H t) ^ 2
+      ≤ (H : ℝ) * (∑ n ∈ big X H, (a n) ^ 2)
+        + 2 * ∑ k ∈ Finset.Icc 1 (H - 1), ((H - k : ℕ) : ℝ) *
+            (∑ n ∈ big X H, a n * (if n + k ∈ big X H then a (n + k) else 0)) := by
+  refine le_trans (sum_sq_le_weighted a X H hX hH ha) ?_
+  exact le_of_eq (weighted_eq_shifted a (big X H) H)
+
+
 end WindowMoments

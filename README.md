@@ -21,12 +21,23 @@ sum over `n`:
 | `coverCount2_le` | `coverCount2 n m ≤ H − (max n m − min n m)` for `H ≤ X` |
 | `sum_sq_eq_coverCount2` | `∑_t S_t² = ∑_{n,m} a n · a m · coverCount2 n m` |
 | `sum_sq_le_weighted` | `∑_t S_t² ≤ ∑_{n,m} a n · a m · (H − |n − m|)` for `a ≥ 0`, `H ≤ X` |
-| `triangle_weight` | `H − d` is the number of `h < H` with `d ≤ h` (the first step of regrouping the triangle as a sum over shifts) |
+| `triangle_weight` | `H − d` is the number of `h < H` with `d ≤ h` |
+| `diag_weight` | the diagonal of the weighted double sum is `H · ∑_n (a n)²` |
+| `sym2_split` | a symmetric double sum is the diagonal plus twice the upper triangle |
+| `shift_ite` | pointwise: `∑_{1≤k≤H−1} [m = n+k]·(H−k) = [n<m]·(H−(m−n))` |
+| `shift_reindex` | reindex the upper triangle by the lag `k = m − n` |
+| `weighted_eq_shifted` | `∑_{n,m} a n a m (H − |n−m|) = H·T₀ + 2∑_{1≤k≤H−1}(H−k)·T_k` |
+| `sum_sq_le_shifted` | **the final form**: `∑_t S_t² ≤ H·T₀ + 2∑_{1≤k≤H−1}(H−k)·T_k` |
 
-`triangle_weight` is the pointwise identity that rewrites the triangular weight as a
-count of shifts; summing it over the pair `(n,m)` and exchanging the order of summation
-is what produces the usual `H·T₀ + 2∑_{h<H}(H−h)·T_h` form, where
-`T_h = ∑_n a n · a (n+h)` is the shifted correlation of `a`.
+With `T_k = ∑_{n ∈ [X+1, 2X−1+H]} a n · a (n+k)` restricted to the window union, the last
+two lines are the usual regrouping of the triangular weight into shift correlations:
+`sym2_split` separates the diagonal from the two triangles, `shift_reindex` reindexes the
+upper triangle by the lag `k = m − n` (the terms with `k ≥ H` carry weight `0`, so
+truncating at `H − 1` loses nothing), and the lower triangle is absorbed by symmetry.
+
+`triangle_weight` records the same triangular weight from the other direction, as a count
+of shifts `h < H` with `|n − m| ≤ h`; it is proved here for reuse but the regrouping above
+takes the indicator route, which needs no further exchange of sums.
 
 `big` is the set `[X+1, 2X−1+H]` of points that some window covers.
 
